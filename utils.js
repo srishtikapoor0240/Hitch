@@ -9,7 +9,7 @@ const FIREBASE_CONFIG = {
 };
 
 // ─── Backend Base URL ──────────────────────────────────────────────────────
-const API_BASE = "http://localhost:5050";
+const API_BASE = "https://hitch-eysc.onrender.com";
 
 // ─── Auth Helpers ──────────────────────────────────────────────────────────
 function getToken()  { return localStorage.getItem("hitchToken"); }

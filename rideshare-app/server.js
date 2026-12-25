@@ -36,6 +36,7 @@ app.use(cors({
   methods: ["GET", "POST", "PUT", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
+app.use(express.json());
 
 app.get('/', (req, res) => {
   res.send('Backend is running 🚀');
@@ -50,6 +51,14 @@ app.post('/rides', verifyToken, async (req, res) => {
     totalSeats,
     genderPreference
   } = req.body;
+
+  if (![from, to, date, timeRange].every(value => typeof value === 'string' && value.trim())) {
+    return res.status(400).json({ error: 'From, to, date, and time range are required' });
+  }
+
+  if (!Number.isInteger(totalSeats) || totalSeats < 1) {
+    return res.status(400).json({ error: 'Total seats must be a positive integer' });
+  }
 
   const ride = {
     postedBy: req.user.uid,   // 🔥 comes from middleware
@@ -113,33 +122,46 @@ app.post('/rides/:rideId/interest', verifyToken, async (req, res) => {
 console.log("✅ Confirm route registered");
 // ✅ CONFIRM USER (move from interested → confirmed)
 app.post('/rides/:rideId/confirm', verifyToken, async (req, res) => {
-  const { userId } = req.body;
-  
+  const { userId } = req.body || {};
+  if (typeof userId !== 'string' || !userId.trim()) {
+    return res.status(400).json({ error: 'A user ID is required' });
+  }
+
   const rideRef = db.collection('rides').doc(req.params.rideId);
-  const rideSnap = await rideRef.get();
+  const result = await db.runTransaction(async transaction => {
+    const rideSnap = await transaction.get(rideRef);
+    if (!rideSnap.exists) {
+      return { status: 404, error: 'Ride not found' };
+    }
 
-  if (!rideSnap.exists) {
-    return res.status(404).json({ error: 'Ride not found' });
-  }
+    const ride = rideSnap.data();
+    if (ride.postedBy !== req.user.uid) {
+      return { status: 403, error: 'Not authorized' };
+    }
 
-  const ride = rideSnap.data();
+    const interestedUsers = Array.isArray(ride.interestedUsers) ? ride.interestedUsers : [];
+    const confirmedUsers = Array.isArray(ride.confirmedUsers) ? ride.confirmedUsers : [];
+    if (!interestedUsers.includes(userId)) {
+      return { status: 400, error: 'User is not interested in this ride' };
+    }
+    if (confirmedUsers.includes(userId)) {
+      return { status: 409, error: 'User is already confirmed for this ride' };
+    }
+    if (!Number.isInteger(ride.seatsLeft) || ride.seatsLeft < 1) {
+      return { status: 409, error: 'No seats are available' };
+    }
 
-  // 🔒 Only ride owner can confirm
-  if (ride.postedBy !== req.user.uid) {
-    return res.status(403).json({ error: 'Not authorized' });
-  }
-
-  // ❌ User must be in interestedUsers
-  //if (!ride.interestedUsers.includes(userId)) {
-    //return res.status(400).json({ error: 'User not interested' });
- // }
-
-  // 🚀 Update ride
-  await rideRef.update({
-    interestedUsers: admin.firestore.FieldValue.arrayRemove(userId),
-    confirmedUsers: admin.firestore.FieldValue.arrayUnion(userId),
-    seatsLeft: ride.seatsLeft - 1,
+    transaction.update(rideRef, {
+      interestedUsers: admin.firestore.FieldValue.arrayRemove(userId),
+      confirmedUsers: admin.firestore.FieldValue.arrayUnion(userId),
+      seatsLeft: ride.seatsLeft - 1,
+    });
+    return { status: 200 };
   });
+
+  if (result.status !== 200) {
+    return res.status(result.status).json({ error: result.error });
+  }
 
   res.json({ success: true });
 });
