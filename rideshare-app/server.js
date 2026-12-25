@@ -50,7 +50,7 @@ app.post('/rides', verifyToken, async (req, res) => {
     mode,
     totalSeats,
     genderPreference
-  } = req.body;
+  } = req.body || {};
 
   if (![from, to, date, timeRange].every(value => typeof value === 'string' && value.trim())) {
     return res.status(400).json({ error: 'From, to, date, and time range are required' });
