@@ -96,6 +96,17 @@ are excluded using `.gitignore` to ensure **secure handling of credentials**.
 
 ---
 
+## Live deployment
+
+- **Frontend:** [Open Hitch](https://srishtikapoor0240.github.io/Hitch/)
+- **API base URL:** [https://hitch-eysc.onrender.com](https://hitch-eysc.onrender.com)
+- **Source:** [GitHub repository](https://github.com/srishtikapoor0240/Hitch)
+
+The API requires authentication for protected endpoints; opening the API base
+URL is not a substitute for signing in through the app.
+
+---
+
 ## 📌 Future Improvements
 
 * 🌍 Location-based filtering using maps API
